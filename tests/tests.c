@@ -1,4 +1,5 @@
 #include "tests.h"
+#include "tests_assert.h"
 #include "tests_basic.h"
 #include "tests_lerp.h"
 #include "tests_log.h"
@@ -75,6 +76,7 @@ int main(int argc, char *argv[])
     if (argc > 1 && strcmp(argv[1], "staging") == 0)
         return test_staging();
 
+    TEST(test_assert_near_double());
     TEST(test_to_int());
     TEST(test_abs());
     TEST(test_add());
