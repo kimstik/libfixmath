@@ -17,6 +17,14 @@ int test_fft_four_point(void)
         ASSERT_EQ_INT(real[i], expected_real[i]);
         ASSERT_EQ_INT(imag[i], expected_imag[i]);
     }
+
+    union { uint8_t input[4]; fix16_t real[4]; } shared = {{1, 2, 3, 4}};
+    fix16_fft(shared.input, shared.real, imag, 4);
+    for (unsigned i = 0; i < 4; i++)
+    {
+        ASSERT_EQ_INT(shared.real[i], expected_real[i]);
+        ASSERT_EQ_INT(imag[i], expected_imag[i]);
+    }
     return 0;
 }
 
