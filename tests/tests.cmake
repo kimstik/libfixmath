@@ -28,7 +28,7 @@ function(create_variant name)
     add_test(NAME tests_${name} COMMAND tests_${name})
     add_test(NAME fft_phase_${name} COMMAND tests_${name} fft-phase)
     add_test(NAME staging_${name} COMMAND tests_${name} staging)
-    add_test(NAME staging_fft_range_${name} COMMAND tests_${name} fft-range)
+    add_test(NAME fft_range_${name} COMMAND tests_${name} fft-range)
 endfunction()
 
 create_variant(ro64)

@@ -119,22 +119,41 @@ int test_fft_phase(void)
     return 0;
 }
 
-// Keep the unscaled-butterfly range defect visible independently in staging.
+// Repeated four-sample signals have a sparse, exactly known normalized DFT.
 int test_fft_range(void)
 {
-    static uint8_t input[65536];
-    static fix16_t real[2 * 65536], imag[2 * 65536];
-    memset(input, 255, sizeof(input));
-    fix16_fft(input, real, imag, 65536);
-    printf("  Constant FFT length=65536 DC=%.8f expected=255\n", fix16_to_dbl(real[0]));
-    ASSERT_EQ_INT(real[0], (fix16_t)fix16_from_int(255));
-    ASSERT_EQ_INT(imag[0], 0);
-    for (unsigned k = 1; k < 65536; k++)
+    static uint8_t input[131072];
+    static fix16_t real[2 * 131072], imag[2 * 131072];
+    const uint8_t patterns[][4] = {{255, 255, 255, 255}, {255, 0, 255, 0}, {255, 128, 0, 128}};
+    for (unsigned length = 32768; length <= 131072; length *= 2)
     {
-        ASSERT_EQ_INT(real[k], 0);
-        ASSERT_EQ_INT(imag[k], 0);
+        for (unsigned p = 0; p < sizeof(patterns) / sizeof(patterns[0]); p++)
+        {
+            const uint8_t *x = patterns[p];
+            const double expected[4] = {(x[0] + x[1] + x[2] + x[3]) / 4.0,
+                                       (x[0] - x[2]) / 4.0,
+                                       (x[0] - x[1] + x[2] - x[3]) / 4.0,
+                                       (x[0] - x[2]) / 4.0};
+            for (unsigned i = 0; i < length; i++) input[i] = x[i % 4];
+            fix16_fft(input, real, imag, length);
+            double max_error = 0;
+            for (unsigned k = 0; k < length; k++)
+            {
+                double re = k % (length / 4) == 0 ? expected[k / (length / 4)] : 0;
+                double re_error = fabs(fix16_to_dbl(real[k]) - re);
+                double im_error = fabs(fix16_to_dbl(imag[k]));
+                if (re_error > max_error) max_error = re_error;
+                if (im_error > max_error) max_error = im_error;
+                // Allow accumulated twiddle approximation, not clipping or wrapping.
+                ASSERT_NEAR_DOUBLE(re, fix16_to_dbl(real[k]), 0.125,
+                                   "Range FFT length=%u pattern=%u bin=%u real\n", length, p, k);
+                ASSERT_NEAR_DOUBLE(0.0, fix16_to_dbl(imag[k]), 0.125,
+                                   "Range FFT length=%u pattern=%u bin=%u imag\n", length, p, k);
+            }
+            printf("  Range FFT length=%u pattern=%u max component error=%.8f\n", length, p, max_error);
+        }
     }
-    return 0;
+    return test_fft_range_custom();
 }
 
 int test_fft(void)
