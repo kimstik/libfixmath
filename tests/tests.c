@@ -4,6 +4,7 @@
 #include "tests_fract32.h"
 #include "tests_int64.h"
 #include "tests_exp.h"
+#include "tests_fft.h"
 #include "tests_lerp.h"
 #include "tests_log.h"
 #include "tests_macros.h"
@@ -78,6 +79,20 @@ int main(int argc, char *argv[])
 #else
     if (argc > 1 && strcmp(argv[1], "staging") == 0)
         return test_staging();
+    if (argc > 1 && strcmp(argv[1], "fft") == 0)
+        return test_fft();
+    if (argc > 1 && strcmp(argv[1], "fft-four") == 0)
+        return test_fft_four_point();
+    if (argc > 1 && strcmp(argv[1], "fft-small") == 0)
+        return test_fft_small();
+    if (argc > 1 && strcmp(argv[1], "fft-scaling") == 0)
+        return test_fft_scaling();
+    if (argc > 1 && strcmp(argv[1], "fft-phase") == 0)
+        return test_fft_phase();
+    if (argc > 1 && strcmp(argv[1], "fft-phase-floor") == 0)
+        return test_fft_phase_floor();
+    if (argc > 1 && strcmp(argv[1], "fft-range") == 0)
+        return test_fft_range();
 
     TEST(test_assert_near_double());
     TEST(test_fract32());
@@ -97,6 +112,7 @@ int main(int argc, char *argv[])
     TEST(test_log());
     TEST(test_macros());
     TEST(test_trig());
+    TEST(test_fft());
     TEST(test_str_from());
 #ifndef FIXMATH_NO_ROUNDING
     // Formatting and roundtrip expectations assume rounding
