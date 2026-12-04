@@ -59,9 +59,12 @@ static void four_point_dft(INPUT_TYPE *input, unsigned input_stride,
 static void butterfly(fix16_t *real, fix16_t *imag, unsigned blocksize, unsigned blockpairs)
 {
     unsigned i, j;
+    fix16_t angle = 0;
+    const fix16_t angle_step = fix16_pi / blocksize;
+    const unsigned angle_remainder = fix16_pi % blocksize;
+    unsigned remainder = 0;
     for (i = 0; i < blocksize; i++)
     {
-        fix16_t angle = fix16_pi * i / blocksize;
         fix16_t c = fix16_cos(angle);
         fix16_t s = -fix16_sin(angle);
         
@@ -81,6 +84,15 @@ static void butterfly(fix16_t *real, fix16_t *imag, unsigned blocksize, unsigned
             
             rp += blocksize * 2;
             ip += blocksize * 2;
+        }
+
+        // Carry the fractional step to preserve floor(pi * i / blocksize).
+        angle += angle_step;
+        remainder += angle_remainder;
+        if (remainder >= blocksize)
+        {
+            remainder -= blocksize;
+            angle++;
         }
     }
 }
