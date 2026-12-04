@@ -35,15 +35,61 @@
 #define OUTPUT_SCALE(transform_size)    (fix16_one * 256 / transform_size)
 #endif
 
-// Fast calculation of DFT for a 4-point signal. Based on the simplicity
-// of 4-point sinewave.
-static void four_point_dft(INPUT_TYPE *input, unsigned input_stride,
-                           fix16_t *real, fix16_t *imag)
+// Leave two guard bits for the four-point sums and complex butterflies.
+// Return the common binary exponent to restore during output scaling.
+static unsigned scale_block(fix16_t *real, fix16_t *imag, unsigned length)
 {
-    fix16_t x0 = INPUT_CONVERT(input[0 * input_stride]);
-    fix16_t x1 = INPUT_CONVERT(input[1 * input_stride]);
-    fix16_t x2 = INPUT_CONVERT(input[2 * input_stride]);
-    fix16_t x3 = INPUT_CONVERT(input[3 * input_stride]);
+    uint32_t peak = 0;
+    for (unsigned i = 0; i < length; i++)
+    {
+        uint32_t magnitude = (uint32_t)fix16_abs(real[i]);
+        if (magnitude > peak) peak = magnitude;
+        if (imag)
+        {
+            magnitude = (uint32_t)fix16_abs(imag[i]);
+            if (magnitude > peak) peak = magnitude;
+        }
+    }
+
+    unsigned shift = 0;
+    while (peak > (uint32_t)fix16_maximum / 4)
+    {
+        peak = (peak + 1) / 2;
+        shift++;
+    }
+    if (shift)
+    {
+        fix16_t scale = fix16_one >> shift;
+        for (unsigned i = 0; i < length; i++)
+        {
+            real[i] = fix16_mul(real[i], scale);
+            if (imag) imag[i] = fix16_mul(imag[i], scale);
+        }
+    }
+    return shift;
+}
+
+// If the gain cannot absorb the whole exponent, restore the rest in the value.
+// With such a large gain, a value that cannot be doubled cannot fit at the output.
+static fix16_t scale_output(fix16_t value, fix16_t scale, unsigned shift)
+{
+    while (shift--)
+    {
+        if (value < fix16_minimum / 2 || value > fix16_maximum / 2)
+            return fix16_overflow;
+        value *= 2;
+    }
+    return fix16_mul(value, scale);
+}
+
+// Fast calculation of DFT for a 4-point signal. Based on the simplicity
+// of 4-point sinewave. All inputs are loaded before writing in place.
+static void four_point_dft(fix16_t *real, fix16_t *imag)
+{
+    fix16_t x0 = real[0];
+    fix16_t x1 = real[1];
+    fix16_t x2 = real[2];
+    fix16_t x3 = real[3];
     
     real[0] = x0 + x1 + x2 + x3;
     imag[0] = 0;
@@ -141,22 +187,40 @@ void fix16_fft(INPUT_TYPE *input, fix16_t *real, fix16_t *imag, unsigned transfo
     unsigned i;
     for (i = 0; i < transform_length / 4; i++)
     {
-        four_point_dft(input + INPUT_INDEX(rbit_n(i, log_length - 2)), transform_length / 4, real + 4*i, imag + 4*i);
+        unsigned index = INPUT_INDEX(rbit_n(i, log_length - 2));
+        // Read the whole group before writing to a possibly shared output buffer.
+        fix16_t x0 = INPUT_CONVERT(input[index]);
+        fix16_t x1 = INPUT_CONVERT(input[index + transform_length / 4]);
+        fix16_t x2 = INPUT_CONVERT(input[index + 2 * (transform_length / 4)]);
+        fix16_t x3 = INPUT_CONVERT(input[index + 3 * (transform_length / 4)]);
+        real[4*i] = x0;
+        real[4*i + 1] = x1;
+        real[4*i + 2] = x2;
+        real[4*i + 3] = x3;
     }
+
+    unsigned shift = scale_block(real, 0, transform_length);
+    for (i = 0; i < transform_length / 4; i++)
+        four_point_dft(real + 4*i, imag + 4*i);
 
     for (i = 2; i < (unsigned) log_length; i++)
     {
+        shift += scale_block(real, imag, transform_length);
         butterfly(real, imag, 1 << i, transform_length / (2 << i));
     }
-    
-#ifdef OUTPUT_SCALE
+
     fix16_t scale = OUTPUT_SCALE(transform_length);
+    // Combine the exponent with the gain before multiplying, retaining low bits.
+    while (shift && scale >= fix16_minimum / 2 && scale <= fix16_maximum / 2)
+    {
+        scale *= 2;
+        shift--;
+    }
     for (i = 0; i < transform_length; i++)
     {
-        real[i] = fix16_mul(real[i], scale);
-        imag[i] = fix16_mul(imag[i], scale);
+        real[i] = scale_output(real[i], scale, shift);
+        imag[i] = scale_output(imag[i], scale, shift);
     }
-#endif
 }
 
 /* Just some test code
