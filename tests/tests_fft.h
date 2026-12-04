@@ -15,6 +15,7 @@ int test_fft_index(void);
 int test_fft_scaling(void);
 int test_fft_phase(void);
 int test_fft_phase_floor(void);
+int test_fft_output_scale(void);
 int test_fft_range(void);
 int test_fft_range_custom(void);
 

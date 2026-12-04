@@ -32,9 +32,7 @@
 #define INPUT_INDEX(x) (x)
 #endif
 
-#ifndef OUTPUT_SCALE
-#define OUTPUT_SCALE(transform_size)    (fix16_one * 256 / transform_size)
-#endif
+// Define OUTPUT_SCALE(transform_size) to replace the default gain of 256 / transform_size.
 
 // Leave two guard bits for the four-point sums and complex butterflies.
 // Return the common binary exponent to restore during output scaling.
@@ -72,8 +70,21 @@ static unsigned scale_block(fix16_t *real, fix16_t *imag, unsigned length)
 
 // If the gain cannot absorb the whole exponent, restore the rest in the value.
 // With such a large gain, a value that cannot be doubled cannot fit at the output.
-static fix16_t scale_output(fix16_t value, fix16_t scale, unsigned shift)
+static fix16_t scale_output(fix16_t value, fix16_t scale, int shift)
 {
+#ifndef OUTPUT_SCALE
+    // Beyond 2^24 points the default unit gain can leave a negative exponent.
+    // Divide first in a direction that cannot change fix16_mul's final rounding.
+    if (shift < 0)
+    {
+#if defined(FIXMATH_NO_ROUNDING) && !defined(FIXMATH_OPTIMIZE_8BIT)
+        value >>= -shift; // Floor before floor.
+#else
+        value /= 1 << -shift; // Toward zero before truncation or rounding half away.
+#endif
+        shift = 0;
+    }
+#endif
     while (shift--)
     {
         if (value < fix16_minimum / 2 || value > fix16_maximum / 2)
@@ -178,6 +189,26 @@ static int ilog2(unsigned x)
     return result;
 }
 
+// Return the output gain with as much of the binary exponent folded in as fits.
+static fix16_t prepare_output_scale(unsigned transform_length, int *shift)
+{
+#ifdef OUTPUT_SCALE
+    fix16_t scale = OUTPUT_SCALE(transform_length);
+    (void)transform_length;
+#else
+    // Keep the default gain 2^24 / N exact as raw 1 with exponent 24 - log2(N).
+    fix16_t scale = 1;
+    *shift += 24 - ilog2(transform_length);
+#endif
+    // Combine the exponent with the gain before multiplying, retaining low bits.
+    while (*shift > 0 && scale >= fix16_minimum / 2 && scale <= fix16_maximum / 2)
+    {
+        scale *= 2;
+        (*shift)--;
+    }
+    return scale;
+}
+
 // Compute a transform of the real-valued input array, and store results in two arrays.
 // Size of each array is the same as transform_length.
 // Transform length must be a power of two and atleast 4.
@@ -201,7 +232,7 @@ void fix16_fft(INPUT_TYPE *input, fix16_t *real, fix16_t *imag, unsigned transfo
         real[4*i + 3] = x3;
     }
 
-    unsigned shift = scale_block(real, 0, transform_length);
+    int shift = scale_block(real, 0, transform_length);
     for (i = 0; i < transform_length / 4; i++)
         four_point_dft(real + 4*i, imag + 4*i);
 
@@ -211,13 +242,7 @@ void fix16_fft(INPUT_TYPE *input, fix16_t *real, fix16_t *imag, unsigned transfo
         butterfly(real, imag, 1u << i, transform_length / (2u << i));
     }
 
-    fix16_t scale = OUTPUT_SCALE(transform_length);
-    // Combine the exponent with the gain before multiplying, retaining low bits.
-    while (shift && scale >= fix16_minimum / 2 && scale <= fix16_maximum / 2)
-    {
-        scale *= 2;
-        shift--;
-    }
+    fix16_t scale = prepare_output_scale(transform_length, &shift);
     for (i = 0; i < transform_length; i++)
     {
         real[i] = scale_output(real[i], scale, shift);
