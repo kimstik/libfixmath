@@ -183,6 +183,7 @@ int test_fft(void)
     TEST(test_fft_index());
     TEST(test_fft_scaling());
     TEST(test_fft_phase_floor());
+    TEST(test_fft_output_scale());
     TEST(test_fft_phase());
     return 0;
 }
