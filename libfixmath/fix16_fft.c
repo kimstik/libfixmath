@@ -103,7 +103,7 @@ static uint32_t rbit_32(uint32_t x)
 // Reverse bits in an n-bit number.
 static uint32_t rbit_n(uint32_t x, unsigned n)
 {
-    return rbit_32(x << (32 - n));
+    return n ? rbit_32(x << (32 - n)) : 0;
 }
 
 // Base-2 integer logarithm
