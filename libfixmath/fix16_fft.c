@@ -24,9 +24,10 @@
 #endif
 
 #ifndef INPUT_CONVERT
-#define INPUT_CONVERT(x) ((x) << 8)
+#define INPUT_CONVERT(x) ((fix16_t)(x) * 256)
 #endif
 
+// Map each logical sample index to its position in the input array.
 #ifndef INPUT_INDEX
 #define INPUT_INDEX(x) (x)
 #endif
@@ -114,20 +115,21 @@ static void butterfly(fix16_t *real, fix16_t *imag, unsigned blocksize, unsigned
         fix16_t c = fix16_cos(angle);
         fix16_t s = -fix16_sin(angle);
         
-        fix16_t *rp = real + i;
-        fix16_t *ip = imag + i;
+        // Keep pointers at block starts so the final increment is exactly one-past.
+        fix16_t *rp = real;
+        fix16_t *ip = imag;
         for (j = 0; j < blockpairs; j++)
         {
             // Get the odd-indexed tranform and multiply by sine
-            fix16_t re = fix16_mul(rp[blocksize], c) - fix16_mul(ip[blocksize], s);
-            fix16_t im = fix16_mul(ip[blocksize], c) + fix16_mul(rp[blocksize], s);
-            
+            fix16_t re = fix16_mul(rp[i + blocksize], c) - fix16_mul(ip[i + blocksize], s);
+            fix16_t im = fix16_mul(ip[i + blocksize], c) + fix16_mul(rp[i + blocksize], s);
+
             // Update the transforms
-            rp[blocksize] = rp[0] - re;
-            ip[blocksize] = ip[0] - im;
-            rp[0] += re;
-            ip[0] += im;
-            
+            rp[i + blocksize] = rp[i] - re;
+            ip[i + blocksize] = ip[i] - im;
+            rp[i] += re;
+            ip[i] += im;
+
             rp += blocksize * 2;
             ip += blocksize * 2;
         }
@@ -182,17 +184,17 @@ static int ilog2(unsigned x)
 void fix16_fft(INPUT_TYPE *input, fix16_t *real, fix16_t *imag, unsigned transform_length)
 {
     int log_length = ilog2(transform_length);
-    transform_length = 1 << log_length;
+    transform_length = 1u << log_length;
 
     unsigned i;
     for (i = 0; i < transform_length / 4; i++)
     {
-        unsigned index = INPUT_INDEX(rbit_n(i, log_length - 2));
+        unsigned index = rbit_n(i, log_length - 2);
         // Read the whole group before writing to a possibly shared output buffer.
-        fix16_t x0 = INPUT_CONVERT(input[index]);
-        fix16_t x1 = INPUT_CONVERT(input[index + transform_length / 4]);
-        fix16_t x2 = INPUT_CONVERT(input[index + 2 * (transform_length / 4)]);
-        fix16_t x3 = INPUT_CONVERT(input[index + 3 * (transform_length / 4)]);
+        fix16_t x0 = INPUT_CONVERT(input[INPUT_INDEX(index)]);
+        fix16_t x1 = INPUT_CONVERT(input[INPUT_INDEX(index + transform_length / 4)]);
+        fix16_t x2 = INPUT_CONVERT(input[INPUT_INDEX(index + 2 * (transform_length / 4))]);
+        fix16_t x3 = INPUT_CONVERT(input[INPUT_INDEX(index + 3 * (transform_length / 4))]);
         real[4*i] = x0;
         real[4*i + 1] = x1;
         real[4*i + 2] = x2;
@@ -206,7 +208,7 @@ void fix16_fft(INPUT_TYPE *input, fix16_t *real, fix16_t *imag, unsigned transfo
     for (i = 2; i < (unsigned) log_length; i++)
     {
         shift += scale_block(real, imag, transform_length);
-        butterfly(real, imag, 1 << i, transform_length / (2 << i));
+        butterfly(real, imag, 1u << i, transform_length / (2u << i));
     }
 
     fix16_t scale = OUTPUT_SCALE(transform_length);
