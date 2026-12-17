@@ -27,9 +27,10 @@
 #define INPUT_CONVERT(x) ((fix16_t)(x) * 256)
 #endif
 
-// Map each logical sample index to its position in the input array.
-#ifndef INPUT_INDEX
-#define INPUT_INDEX(x) (x)
+// INPUT_INDEX maps the group base once, with a fixed sample stride of N/4.
+// For interleaved data, map each logical sample with INPUT_SAMPLE_INDEX instead.
+#ifndef INPUT_SAMPLE_INDEX
+#define INPUT_SAMPLE_INDEX(x) (x)
 #endif
 
 // Define OUTPUT_SCALE(transform_size) to replace the default gain of 256 / transform_size.
@@ -221,11 +222,17 @@ void fix16_fft(INPUT_TYPE *input, fix16_t *real, fix16_t *imag, unsigned transfo
     for (i = 0; i < transform_length / 4; i++)
     {
         unsigned index = rbit_n(i, log_length - 2);
+        unsigned stride = transform_length / 4;
+        INPUT_TYPE *base = input;
+#ifdef INPUT_INDEX
+        base += INPUT_INDEX(index);
+        index = 0;
+#endif
         // Read the whole group before writing to a possibly shared output buffer.
-        fix16_t x0 = INPUT_CONVERT(input[INPUT_INDEX(index)]);
-        fix16_t x1 = INPUT_CONVERT(input[INPUT_INDEX(index + transform_length / 4)]);
-        fix16_t x2 = INPUT_CONVERT(input[INPUT_INDEX(index + 2 * (transform_length / 4))]);
-        fix16_t x3 = INPUT_CONVERT(input[INPUT_INDEX(index + 3 * (transform_length / 4))]);
+        fix16_t x0 = INPUT_CONVERT(base[INPUT_SAMPLE_INDEX(index)]);
+        fix16_t x1 = INPUT_CONVERT(base[INPUT_SAMPLE_INDEX(index + stride)]);
+        fix16_t x2 = INPUT_CONVERT(base[INPUT_SAMPLE_INDEX(index + 2 * stride)]);
+        fix16_t x3 = INPUT_CONVERT(base[INPUT_SAMPLE_INDEX(index + 3 * stride)]);
         real[4*i] = x0;
         real[4*i + 1] = x1;
         real[4*i + 2] = x2;

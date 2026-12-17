@@ -3,7 +3,7 @@
 void fix16_fft(uint8_t *input, fix16_t *real, fix16_t *imag, unsigned transform_length);
 
 // Select one channel of an interleaved input without changing conversion or scaling.
-#define INPUT_INDEX(x) (2 * (x))
+#define INPUT_SAMPLE_INDEX(x) (2 * (x))
 #define fix16_fft test_fft_interleaved
 #include <libfixmath/fix16_fft.c>
 #undef fix16_fft
