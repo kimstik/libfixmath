@@ -41,10 +41,10 @@ int test_fft_small(void)
 {
     const double pi = acos(-1.0);
 
+    fft_input_t input[32];
+    fix16_t real[32], imag[32];
     for (unsigned length = 8; length <= 32; length *= 2)
     {
-        fft_input_t input[length];
-        fix16_t real[length], imag[length];
         for (unsigned i = 0; i < length; i++)
             input[i] = (i * 7 + 3) % 17;
         fix16_fft(input, real, imag, length);

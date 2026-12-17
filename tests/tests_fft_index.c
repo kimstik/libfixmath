@@ -9,10 +9,10 @@
 
 int test_fft_index(void)
 {
+    fft_input_t input[32], interleaved[64];
+    fix16_t real[32], imag[32], expected_real[32], expected_imag[32];
     for (unsigned length = 4; length <= 32; length *= 2)
     {
-        fft_input_t input[length], interleaved[2 * length];
-        fix16_t real[length], imag[length], expected_real[length], expected_imag[length];
         for (unsigned i = 0; i < length; i++)
         {
             input[i] = i + 1;
