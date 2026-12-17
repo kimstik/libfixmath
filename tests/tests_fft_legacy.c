@@ -10,7 +10,7 @@ static unsigned calls;
 
 int test_fft_legacy_index(void)
 {
-    uint8_t input[8] = {0, 8, 0, 0, 0, 0, 0, 0};
+    fft_input_t input[8] = {0, 8, 0, 0, 0, 0, 0, 0};
     fix16_t real[8], imag[8];
     calls = 0;
     test_fft_legacy(input, real, imag, 8);

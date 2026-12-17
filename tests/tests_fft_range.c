@@ -2,6 +2,7 @@
 #include "tests_fft.h"
 
 // Keep signed Q16.16 input and request twice the normalized DFT.
+#undef INPUT_TYPE
 #define INPUT_TYPE fix16_t
 #define INPUT_CONVERT(x) (x)
 #define OUTPUT_SCALE(transform_size) (2 * fix16_one / (transform_size))

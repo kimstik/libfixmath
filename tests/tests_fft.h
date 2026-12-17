@@ -1,6 +1,15 @@
 #ifndef TESTS_FFT_H
 #define TESTS_FFT_H
 
+#include <libfixmath/fix16.h>
+
+#ifdef INPUT_TYPE
+typedef INPUT_TYPE fft_input_t;
+#else
+typedef uint8_t fft_input_t;
+#endif
+void fix16_fft(fft_input_t *input, fix16_t *real, fix16_t *imag, unsigned transform_length);
+
 // Large regression buffers are enabled explicitly by the host test build.
 #ifdef TEST_FFT_LARGE
 #define TEST_FFT_MAX_LENGTH 131072

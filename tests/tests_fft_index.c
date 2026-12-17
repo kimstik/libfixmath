@@ -1,6 +1,5 @@
 #include "tests.h"
-
-void fix16_fft(uint8_t *input, fix16_t *real, fix16_t *imag, unsigned transform_length);
+#include "tests_fft.h"
 
 // Select one channel of an interleaved input without changing conversion or scaling.
 #define INPUT_SAMPLE_INDEX(x) (2 * (x))
@@ -12,7 +11,7 @@ int test_fft_index(void)
 {
     for (unsigned length = 4; length <= 32; length *= 2)
     {
-        uint8_t input[length], interleaved[2 * length];
+        fft_input_t input[length], interleaved[2 * length];
         fix16_t real[length], imag[length], expected_real[length], expected_imag[length];
         for (unsigned i = 0; i < length; i++)
         {

@@ -1,12 +1,11 @@
 #include "tests_fft.h"
 #include "tests.h"
 
-void fix16_fft(uint8_t *input, fix16_t *real, fix16_t *imag, unsigned transform_length);
 void test_fft_custom(int16_t *input, fix16_t *real, fix16_t *imag, unsigned transform_length);
 
 int test_fft_four_point(void)
 {
-    uint8_t input[4] = {1, 2, 3, 4};
+    fft_input_t input[4] = {1, 2, 3, 4};
     fix16_t real[4], imag[4];
     const fix16_t expected_real[4] = {163840, -32768, -32768, -32768};
     const fix16_t expected_imag[4] = {0, 32768, 0, -32768};
@@ -18,7 +17,7 @@ int test_fft_four_point(void)
         ASSERT_EQ_INT(imag[i], expected_imag[i]);
     }
 
-    uint8_t high_input[4] = {128, 255, 128, 255};
+    fft_input_t high_input[4] = {128, 255, 128, 255};
     fix16_fft(high_input, real, imag, 4);
     const fix16_t high_real[4] = {12550144, 0, -4161536, 0};
     for (unsigned i = 0; i < 4; i++)
@@ -27,7 +26,7 @@ int test_fft_four_point(void)
         ASSERT_EQ_INT(imag[i], 0);
     }
 
-    union { uint8_t input[4]; fix16_t real[4]; } shared = {{1, 2, 3, 4}};
+    union { fft_input_t input[4]; fix16_t real[4]; } shared = {{1, 2, 3, 4}};
     fix16_fft(shared.input, shared.real, imag, 4);
     for (unsigned i = 0; i < 4; i++)
     {
@@ -44,7 +43,7 @@ int test_fft_small(void)
 
     for (unsigned length = 8; length <= 32; length *= 2)
     {
-        uint8_t input[length];
+        fft_input_t input[length];
         fix16_t real[length], imag[length];
         for (unsigned i = 0; i < length; i++)
             input[i] = (i * 7 + 3) % 17;
@@ -110,7 +109,7 @@ int test_fft_phase(void)
 {
 #ifdef TEST_FFT_LARGE
     const unsigned length = 65536;
-    static uint8_t input[65536];
+    static fft_input_t input[65536];
     static fix16_t real[65536], imag[65536];
     const double pi = acos(-1.0);
     input[1] = 255;
@@ -142,7 +141,7 @@ int test_fft_phase(void)
 // Repeated four-sample signals have a sparse, exactly known normalized DFT.
 int test_fft_range(void)
 {
-    static uint8_t input[TEST_FFT_MAX_LENGTH];
+    static fft_input_t input[TEST_FFT_MAX_LENGTH];
     static fix16_t real[TEST_FFT_MAX_LENGTH], imag[TEST_FFT_MAX_LENGTH];
     const uint8_t patterns[][4] = {{255, 255, 255, 255}, {255, 0, 255, 0}, {255, 128, 0, 128}};
     for (unsigned length = 4; length <= TEST_FFT_MAX_LENGTH; length *= 2)

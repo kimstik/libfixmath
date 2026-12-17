@@ -1,6 +1,7 @@
 #include "tests.h"
 #include "tests_fft.h"
 
+#undef INPUT_TYPE
 #define INPUT_TYPE fix16_t
 #define INPUT_CONVERT(x) (x)
 #define OUTPUT_SCALE(n) fix16_one

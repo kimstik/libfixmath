@@ -30,6 +30,7 @@ static fix16_t test_fft_cos(fix16_t angle)
 }
 
 // Exercise the FFT's compile-time conversion and scaling contract separately.
+#undef INPUT_TYPE
 #define INPUT_TYPE int16_t
 #define INPUT_CONVERT(x) ((fix16_t)(x) * 128)
 #define OUTPUT_SCALE(transform_size) (fix16_one * 512)
