@@ -126,6 +126,17 @@ static void butterfly(fix16_t *real, fix16_t *imag, unsigned blocksize, unsigned
     {
         fix16_t c = fix16_cos(angle);
         fix16_t s = -fix16_sin(angle);
+        // Axis rotations are exact. Even a small gain error compounds at every stage.
+        if (i == 0)
+        {
+            c = fix16_one;
+            s = 0;
+        }
+        else if (i == blocksize / 2)
+        {
+            c = 0;
+            s = -fix16_one;
+        }
         
         // Keep pointers at block starts so the final increment is exactly one-past.
         fix16_t *rp = real;
