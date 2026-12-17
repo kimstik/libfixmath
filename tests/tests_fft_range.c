@@ -42,5 +42,11 @@ int test_fft_range_custom(void)
         ASSERT_EQ_INT(real[i], expected[i]);
         ASSERT_EQ_INT(imag[i], 0);
     }
+    // Gain 2/N: DC fits exactly even though the first block shift loses low bits.
+    for (unsigned i = 0; i < 8; i++) input[i] = fix16_maximum / 2;
+    test_fft_normalized(input, real, imag, 8);
+    ASSERT_EQ_INT(real[0], fix16_maximum - 1);
+    for (unsigned i = 1; i < 8; i++) ASSERT_EQ_INT(real[i], 0);
+    for (unsigned i = 0; i < 8; i++) ASSERT_EQ_INT(imag[i], 0);
     return 0;
 }
