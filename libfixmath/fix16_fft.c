@@ -35,21 +35,59 @@
 
 // Define OUTPUT_SCALE(transform_size) to replace the default gain of 256 / transform_size.
 
-// Leave two guard bits for the four-point sums and complex butterflies.
+// A full-scale sample need not lose low bits if the other terms leave room.
+// Bound each four-point sum, or each even component plus the rotated odd pair.
+static int sums_fit(const fix16_t *real, const fix16_t *imag, unsigned length, unsigned blocksize)
+{
+    uint32_t limit = fix16_maximum;
+    if (!imag)
+    {
+        for (unsigned i = 0; i < length; i += 4)
+        {
+            uint32_t room = limit;
+            for (unsigned j = i; j < i + 4; j++)
+            {
+                uint32_t magnitude = fix_abs(real[j]);
+                if (magnitude > room) return 0;
+                room -= magnitude;
+            }
+        }
+    }
+    else
+    {
+        // |sin| and |cos| are at most one, so neither product grows in magnitude.
+        for (unsigned base = 0; base < length; base += 2 * blocksize)
+        {
+            for (unsigned i = base; i < base + blocksize; i++)
+            {
+                uint32_t re = fix_abs(real[i + blocksize]);
+                uint32_t im = fix_abs(imag[i + blocksize]);
+                if (re > limit || im > limit - re) return 0;
+                uint32_t room = limit - re - im;
+                if (fix_abs(real[i]) > room || fix_abs(imag[i]) > room) return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 // Return the common binary exponent to restore during output scaling.
-static unsigned scale_block(fix16_t *real, fix16_t *imag, unsigned length)
+static unsigned scale_block(fix16_t *real, fix16_t *imag, unsigned length, unsigned blocksize)
 {
     uint32_t peak = 0;
     for (unsigned i = 0; i < length; i++)
     {
-        uint32_t magnitude = (uint32_t)fix16_abs(real[i]);
+        uint32_t magnitude = fix_abs(real[i]);
         if (magnitude > peak) peak = magnitude;
         if (imag)
         {
-            magnitude = (uint32_t)fix16_abs(imag[i]);
+            magnitude = fix_abs(imag[i]);
             if (magnitude > peak) peak = magnitude;
         }
     }
+
+    if (peak <= (uint32_t)fix16_maximum / 4 || sums_fit(real, imag, length, blocksize))
+        return 0;
 
     unsigned shift = 0;
     while (peak > (uint32_t)fix16_maximum / 4)
@@ -57,14 +95,11 @@ static unsigned scale_block(fix16_t *real, fix16_t *imag, unsigned length)
         peak = (peak + 1) / 2;
         shift++;
     }
-    if (shift)
+    fix16_t scale = fix16_one >> shift;
+    for (unsigned i = 0; i < length; i++)
     {
-        fix16_t scale = fix16_one >> shift;
-        for (unsigned i = 0; i < length; i++)
-        {
-            real[i] = fix16_mul(real[i], scale);
-            if (imag) imag[i] = fix16_mul(imag[i], scale);
-        }
+        real[i] = fix16_mul(real[i], scale);
+        if (imag) imag[i] = fix16_mul(imag[i], scale);
     }
     return shift;
 }
@@ -250,13 +285,13 @@ void fix16_fft(INPUT_TYPE *input, fix16_t *real, fix16_t *imag, unsigned transfo
         real[4*i + 3] = x3;
     }
 
-    int shift = scale_block(real, 0, transform_length);
+    int shift = scale_block(real, 0, transform_length, 0);
     for (i = 0; i < transform_length / 4; i++)
         four_point_dft(real + 4*i, imag + 4*i);
 
     for (i = 2; i < (unsigned) log_length; i++)
     {
-        shift += scale_block(real, imag, transform_length);
+        shift += scale_block(real, imag, transform_length, 1u << i);
         butterfly(real, imag, 1u << i, transform_length / (2u << i));
     }
 
