@@ -180,7 +180,9 @@ int test_fft(void)
 {
     TEST(test_fft_four_point());
     TEST(test_fft_small());
+    TEST(test_fft_legacy_index());
     TEST(test_fft_index());
+    TEST(test_fft_unit_gain());
     TEST(test_fft_scaling());
     TEST(test_fft_phase_floor());
     TEST(test_fft_output_scale());

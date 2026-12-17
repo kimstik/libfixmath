@@ -12,6 +12,8 @@ int test_fft(void);
 int test_fft_four_point(void);
 int test_fft_small(void);
 int test_fft_index(void);
+int test_fft_legacy_index(void);
+int test_fft_unit_gain(void);
 int test_fft_scaling(void);
 int test_fft_phase(void);
 int test_fft_phase_floor(void);
